@@ -90,6 +90,17 @@ nav.tabs button.on svg{stroke:var(--red)}
 .bell b{display:block}
 .bell .btn{margin-top:8px}
 .bell .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ov[hidden]{display:none}
+.ov{position:fixed;inset:0;background:#0f2a1dcc;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:0}
+.ov .sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.ov h2{margin:0 0 6px;font-size:24px}
+.ov .lead{margin:0 0 14px;color:var(--mute)}
+.step{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.step .num{flex:none;width:32px;height:32px;border-radius:50%;background:var(--green);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step .ic{display:inline-flex;vertical-align:middle;width:26px;height:26px;border:1px solid var(--line);border-radius:6px;align-items:center;justify-content:center;margin:0 2px;background:#f7f4ec}
+.step .ic svg{width:18px;height:18px;stroke:#0a60ff}
+.ov .skip{background:none;border:0;color:var(--mute);font:600 16px system-ui,sans-serif;width:100%;min-height:48px;margin-top:6px;text-decoration:underline}
+.tag{display:inline-block;background:var(--goldbg);border-radius:8px;padding:2px 8px;font-size:13px;font-weight:700;margin-bottom:8px}
 .bell ol{margin:6px 0 0;padding-left:20px;font-size:15px}
 </style>
 </head>
@@ -99,6 +110,7 @@ nav.tabs button.on svg{stroke:var(--red)}
 <main id="app"><p class="empty">Lädt …</p></main>
 <nav class="tabs" id="tabs" hidden></nav>
 <div class="toast" id="toast"></div>
+<div class="ov" id="ov" hidden></div>
 <script>
 {
 const ADMIN=location.pathname==="/admin";
@@ -166,6 +178,74 @@ function matchCard(m){
 }
 function roundsAvail(){return S.rounds.map((n,r)=>({r,n,ms:S.matches.filter(m=>m.r===r&&m.p[0]!==null&&m.p[1]!==null)})).filter(x=>x.ms.length)}
 
+
+// ---- Einrichtung: App aufs Handy + Benachrichtigungen ----
+const isAndroid=/Android/i.test(navigator.userAgent),isSamsung=/SamsungBrowser/i.test(navigator.userAgent);
+let installEvt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;if(!$("#ov").hidden)openGuide(guideMode)});
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const SS={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
+const IC={
+ share:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>',
+ dots:'<svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round"><path d="M12 5v.01M12 12v.01M12 19v.01"/></svg>',
+ lines:'<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>'
+};
+const st=(n,html)=>`<div class="step"><span class="num">${n}</span><div>${html}</div></div>`;
+function installSteps(){
+  if(isIOS)return `<span class="tag">Anleitung für iPhone</span>`+
+    st(1,`Öffne diese Seite in <b>Safari</b> (dem Kompass-Symbol).`)+
+    st(2,`Tippe unten auf <b>Teilen</b> <span class="ic">${IC.share}</span> – das Quadrat mit dem Pfeil nach oben.`)+
+    st(3,`Wische etwas nach oben und tippe auf <b>„Zum Home-Bildschirm“</b> <span class="ic">${IC.plus}</span>.`)+
+    st(4,`Oben rechts auf <b>„Hinzufügen“</b> tippen. Jetzt liegt das <b>WM-Tippspiel</b> wie eine App auf deinem Handy.`)+
+    st(5,`<b>Ab jetzt immer über das neue Symbol öffnen</b> und dort einmal mit Name und PIN anmelden. Dann kommt die Frage nach den Erinnerungen.`);
+  if(isAndroid&&installEvt)return `<span class="tag">Anleitung für Android</span>`+
+    st(1,`Tippe auf den grünen Knopf. Dann <b>„Installieren“</b> bestätigen.<button class="btn" id="doinst">WM-Tippspiel als App installieren</button>`)+
+    st(2,`Fertig – das <b>WM-Tippspiel</b> liegt jetzt als Symbol auf deinem Startbildschirm.`);
+  if(isAndroid&&isSamsung)return `<span class="tag">Anleitung für Samsung</span>`+
+    st(1,`Tippe unten rechts auf das Menü <span class="ic">${IC.lines}</span>.`)+
+    st(2,`Wähle <b>„Seite hinzufügen zu“</b> und dann <b>„Startbildschirm“</b>.`)+
+    st(3,`Bestätigen – fertig. Das <b>WM-Tippspiel</b> liegt jetzt als Symbol auf deinem Startbildschirm.`);
+  if(isAndroid)return `<span class="tag">Anleitung für Android</span>`+
+    st(1,`Öffne diese Seite in <b>Chrome</b>.`)+
+    st(2,`Tippe oben rechts auf die drei Punkte <span class="ic">${IC.dots}</span>.`)+
+    st(3,`Wähle <b>„Zum Startbildschirm hinzufügen“</b> oder <b>„App installieren“</b> und bestätige.`)+
+    st(4,`Fertig – das <b>WM-Tippspiel</b> liegt jetzt als Symbol auf deinem Startbildschirm.`);
+  return `<span class="tag">Am Computer</span>`+st(1,`Am PC brauchst du nichts zu installieren. Für die Erinnerungen am besten am <b>Handy</b> öffnen.`);
+}
+let guideMode="welcome";
+function openGuide(mode){
+  guideMode=mode;const o=$("#ov");let h="";
+  const pushBtn=`<button class="btn" id="gpush">Ja, an meine Tipps erinnern</button>`;
+  const why=`<p class="lead">Du bekommst <b>nur</b> eine Nachricht, wenn ein Spiel in 30 Minuten beginnt und dein Tipp noch fehlt. Sonst nichts – versprochen.</p>`;
+  if(mode==="nudge"){
+    h=`<h2>Kein Spiel verpassen?</h2>${why}`+(PUSH.st==="off"?pushBtn:installSteps())+`<button class="skip" id="gclose">Nein, ich denk selbst dran</button>`;
+  }else if(mode==="denied"){
+    h=`<h2>Erinnerungen sind blockiert</h2><p class="lead">Du hast Benachrichtigungen für diese Seite abgelehnt. So schaltest du sie wieder ein:</p>`+
+      (isIOS?st(1,`Öffne die <b>Einstellungen</b> deines iPhones → <b>Mitteilungen</b> → <b>WM-Tippspiel</b> → <b>„Mitteilungen erlauben“</b> einschalten.`)
+      :st(1,`Tippe oben links neben der Adresse auf das kleine Symbol (Schloss oder Regler).`)+st(2,`<b>Berechtigungen</b> bzw. <b>Benachrichtigungen</b> → <b>Zulassen</b>.`)+st(3,`Seite neu laden und unter „Tippen“ die Erinnerung einschalten.`))+
+      `<button class="skip" id="gclose">Schließen</button>`;
+  }else{
+    // Willkommen / Anleitung
+    const needInstall=!standalone&&(isIOS||isAndroid);
+    h=`<h2>${mode==="welcome"?"Willkommen im Tippspiel!":"App & Erinnerung einrichten"}</h2>`;
+    if(isIOS&&!standalone){
+      h+=`<p class="lead">Damit du ans Tippen erinnert wirst, holst du dir das Tippspiel einmal als App aufs iPhone. Dauert 30 Sekunden:</p>`+installSteps();
+    }else{
+      if(needInstall)h+=`<p class="lead"><b>Schritt 1:</b> Hol dir das Tippspiel als App aufs Handy – dann findest du es mit einem Tipp.</p>`+installSteps()+`<p class="lead" style="margin-top:14px"><b>Schritt 2:</b> Erinnerungen einschalten.</p>`;
+      else h+=`<p class="lead"><b>Letzter Schritt:</b> Erinnerungen einschalten.</p>`;
+      if(PUSH.st==="on")h+=`<div class="step"><span class="num">✓</span><div><b>Erinnerung ist schon an.</b></div></div>`;
+      else if(PUSH.st==="off")h+=why+pushBtn;
+      else if(PUSH.st==="denied")h+=`<p class="lead">Benachrichtigungen sind blockiert.</p><button class="btn sec" id="gdenied">So schaltest du sie wieder ein</button>`;
+      else if(PUSH.st==="nosupport")h+=`<p class="lead">Dieser Browser kann leider keine Benachrichtigungen. Am besten mit Chrome öffnen.</p>`;
+    }
+    h+=`<button class="skip" id="gclose">${mode==="welcome"?"Später – erst mal tippen":"Schließen"}</button>`;
+  }
+  o.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${h}</div>`;o.hidden=false;
+}
+const closeGuide=()=>{$("#ov").hidden=true;LS.set("onb","1")};
+function maybeWelcome(){if(ADMIN||!S||!S.me||PUSH.st==="loading")return;if(!LS.get("onb")&&PUSH.st!=="on"){openGuide("welcome")}}
+function maybeNudge(){if(ADMIN||PUSH.st==="on"||PUSH.st==="nosupport"||PUSH.st==="denied"||SS.get("nudged"))return;SS.set("nudged","1");setTimeout(()=>openGuide("nudge"),700)}
+
 // ---- Erinnerungen ----
 let PUSH={st:"loading"};
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -184,7 +264,7 @@ async function pushInit(){
 }
 async function pushOn(){
   const perm=await Notification.requestPermission();
-  if(perm!=="granted"){PUSH={st:perm==="denied"?"denied":"off"};render();toast("Benachrichtigungen wurden nicht erlaubt");return}
+  if(perm!=="granted"){PUSH={st:perm==="denied"?"denied":"off"};return}
   const reg=await navigator.serviceWorker.ready;
   const {key}=await call("/api/push/key");
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)});
@@ -203,8 +283,8 @@ function bellCard(){
   const head=`<b>Tipp-Erinnerung aufs Handy</b><span class="note">Du bekommst eine Nachricht, wenn ein Spiel in 30 Minuten beginnt und du noch nicht getippt hast.</span>`;
   if(st==="on")return `<div class="bell on">${BELL}<div><b>Erinnerung ist an ✓</b><span class="note">Spätestens 30 Minuten vor Spielbeginn kommt eine Nachricht, falls dein Tipp noch fehlt.</span><div class="acts"><button class="btn sm sec" id="ptest">Test schicken</button><button class="btn sm sec" id="poff">Ausschalten</button></div></div></div>`;
   if(st==="off")return `<div class="bell">${BELL}<div>${head}<button class="btn" id="pon">Erinnerung einschalten</button></div></div>`;
-  if(st==="ios")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Am iPhone geht das nur, wenn die Seite auf dem Startbildschirm liegt:</span><ol><li>Unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben)</li><li><b>„Zum Home-Bildschirm“</b> wählen</li><li>Das neue Symbol <b>WM-Tippspiel</b> öffnen und hier einschalten</li></ol></div></div>`;
-  if(st==="denied")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys, dann lade die Seite neu.</span></div></div>`;
+  if(st==="ios")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Am iPhone musst du das Tippspiel dafür einmal als App auf den Startbildschirm legen.</span><button class="btn" data-guide="guide">Zeig mir wie (30 Sekunden)</button></div></div>`;
+  if(st==="denied")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Benachrichtigungen sind für diese Seite blockiert.</span><button class="btn sec" data-guide="denied">So schaltest du sie wieder ein</button></div></div>`;
   return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Dieser Browser kann leider keine Benachrichtigungen. Am besten mit Chrome (Android) oder Safari (iPhone) öffnen.</span></div></div>`;
 }
 function viewMatches(){
@@ -256,7 +336,7 @@ function viewRules(){
   <li>Extra und freiwillig: <b>Weltmeister-Tipp</b> für 5 €, eigener Topf.</li>
   <li>Satzlängen: 1. + 2. Runde bis 3, 3. Runde + Achtelfinale bis 4, Viertelfinale bis 5, Halbfinale bis 6, Finale bis 7 Sätze.</li>
   <li>Halbfinalisten, Viertelsieger usw. werden nicht extra getippt.</li></ol>
-  <p class="note">Deutsche Spieler sind gelb mit Flagge markiert. PIN vergessen? Michael kann sie zurücksetzen.</p></div>`;
+  <p class="note">Deutsche Spieler sind gelb mit Flagge markiert. PIN vergessen? Michael kann sie zurücksetzen.</p>${S&&S.me&&!ADMIN?`<button class="btn sec" data-guide="guide">App aufs Handy & Erinnerung einrichten</button>`:""}</div>`;
 }
 function viewPlayers(){
   const ps=S.admin.players;
@@ -305,14 +385,14 @@ function adminLogin(){
   return adminSetup?`<div class="card"><h2 style="margin:0 0 4px">Spielleiter-Anmeldung</h2><label for="ap">Admin-PIN (6 Ziffern)</label><input id="ap" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="alog">Anmelden</button><div class="msg" id="am"></div></div>`
   :`<div class="card"><h2 style="margin:0 0 4px">Spielleiter einrichten</h2><p class="note">Leg jetzt deine geheime Admin-PIN fest. Damit trägst du Ergebnisse ein. Das geht nur ein einziges Mal.</p><label for="ap">Neue Admin-PIN (6 Ziffern)</label><input id="ap" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="aset">Festlegen</button><div class="msg" id="am"></div></div>`;
 }
-async function refresh(){const was=S&&S.me;await load();if(!was&&S.me&&!ADMIN&&PUSH.st!=="on")pushInit().then(render);if(ADMIN&&S.me){try{ADM=await call("/api/admin/settings",{})}catch(e){}}render()}
+async function refresh(){const was=S&&S.me;await load();if(!was&&S.me&&!ADMIN&&PUSH.st!=="on")pushInit().then(()=>{render();maybeWelcome()});if(ADMIN&&S.me){try{ADM=await call("/api/admin/settings",{})}catch(e){}}render()}
 async function act(fn,ok){if(busy)return;busy=true;try{await fn();if(ok)toast(ok);await refresh()}catch(e){toast(e.message)}finally{busy=false}}
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.view){view=d.view;search="";render();scrollTo(0,0);return}
   if(d.round){round=+d.round;render();scrollTo(0,0);return}
-  if(d.tip){const m=S.matches.find(x=>x.id===d.tip);const same=m.mine&&m.mine.a===+d.a&&m.mine.b===+d.b;if(same)return;act(()=>call("/api/tip",{match:d.tip,a:+d.a,b:+d.b}),"Tipp gespeichert ✓");return}
+  if(d.tip){const m=S.matches.find(x=>x.id===d.tip);const same=m.mine&&m.mine.a===+d.a&&m.mine.b===+d.b;if(same)return;act(()=>call("/api/tip",{match:d.tip,a:+d.a,b:+d.b}),"Tipp gespeichert ✓").then(maybeNudge);return}
   if(d.res){act(()=>call("/api/admin/result",{match:d.res,a:+d.a,b:+d.b}),"Ergebnis gespeichert ✓");return}
   if(d.clr){act(()=>call("/api/admin/result",{match:d.clr,clear:true}),"Ergebnis gelöscht");return}
   if(d.lk){act(()=>call("/api/admin/lock",{matches:[d.lk],locked:d.v==="1"}),d.v==="1"?"Gesperrt":"Wieder offen");return}
@@ -321,7 +401,12 @@ document.addEventListener("click",e=>{
   if(d.chclr){act(()=>call("/api/champ",{clear:true}),"Tipp zurückgezogen");return}
   if(d.setpin){const v=$(`[data-npin="${d.setpin}"]`).value.trim();act(()=>call("/api/admin/player",{id:+d.setpin,newPin:v}),"PIN geändert");return}
   if(d.del){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Wirklich löschen?";setTimeout(()=>{b.dataset.sure="";b.textContent="Löschen"},4000);return}act(()=>call("/api/admin/player",{id:+d.del,delete:true}),"Gelöscht");return}
-  if(b.id==="pon"){act(pushOn,"Erinnerung ist an");return}
+  if(d.guide){openGuide(d.guide);return}
+  if(b.id==="gclose"){closeGuide();return}
+  if(b.id==="gdenied"){openGuide("denied");return}
+  if(b.id==="doinst"&&installEvt){installEvt.prompt();installEvt.userChoice.then(c=>{installEvt=null;if(c.outcome==="accepted")toast("App wird installiert ✓");openGuide(guideMode)});return}
+  if(b.id==="gpush"){(async()=>{try{await pushOn();toast(PUSH.st==="on"?"Erinnerung ist an ✓":"Erinnerung ist aus");if(PUSH.st==="on")closeGuide();else if(PUSH.st==="denied")openGuide("denied");else openGuide(guideMode)}catch(x){toast(x.message)}render()})();return}
+  if(b.id==="pon"){act(pushOn).then(()=>{toast(PUSH.st==="on"?"Erinnerung ist an ✓":"Benachrichtigungen wurden nicht erlaubt");if(PUSH.st==="denied")openGuide("denied")});return}
   if(b.id==="poff"){act(pushOff,"Erinnerung aus");return}
   if(b.id==="ptest"){act(()=>call("/api/push/test",{endpoint:PUSH.ep}),"Test geschickt – kommt gleich");return}
   if(b.id==="logout"){call("/api/logout",{}).catch(()=>{});setToken(null);view=null;refresh();return}
@@ -345,7 +430,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{if(e.target.id==="q"){search=e.target.value;const pos=e.target.selectionStart;render();const q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S)refresh().catch(()=>{})});
 (async()=>{
-  try{await refresh();pushInit().then(()=>{if(S&&S.me)render()});if(ADMIN&&!S.me){adminSetup=(await call("/api/admin/status")).setup;render()}}
+  try{await refresh();pushInit().then(()=>{if(S&&S.me){render();maybeWelcome()}});if(ADMIN&&!S.me){adminSetup=(await call("/api/admin/status")).setup;render()}}
   catch(e){app.innerHTML=`<p class="empty">Verbindung klappt gerade nicht. Bitte Seite neu laden.</p>`}
 })();
 }
