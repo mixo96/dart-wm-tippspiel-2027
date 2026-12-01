@@ -1,0 +1,8 @@
+name = "dart-wm-tippspiel-2027"
+main = "src/index.js"
+compatibility_date = "2025-07-18"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "darts-tippspiel"
+database_id = "687f0dca-687d-473d-a557-d879484ecb06"

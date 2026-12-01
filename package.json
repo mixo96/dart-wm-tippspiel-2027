@@ -1,0 +1,1 @@
+{"name":"darts-tippspiel","private":true,"type":"module","scripts":{"build":"node build-page.mjs","dev":"wrangler dev","deploy":"wrangler deploy"},"devDependencies":{"wrangler":"^3.114.17"}}
