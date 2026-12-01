@@ -1,7 +1,7 @@
 import { DRAW, GER } from "./draw.js";
 import { PAGE } from "./page.js";
 import { ICON192, ICON512 } from "./icons.js";
-import { SW, MANIFEST } from "./pwa.js";
+import { SW, MANIFEST, MANIFEST_ADMIN } from "./pwa.js";
 import { vapidKeys, sendPush } from "./push.js";
 
 // ---- Turnier-Struktur ----
@@ -353,12 +353,13 @@ export default {
       catch (e) { return err("Serverfehler: " + (e && e.message || e), 500); }
     }
     if (url.pathname === "/sw.js") return new Response(SW, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
+    if (url.pathname === "/admin-manifest.json") return new Response(MANIFEST_ADMIN, { headers: { "content-type": "application/manifest+json" } });
     if (url.pathname === "/manifest.json") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
     if (url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png") {
       const b = atob(url.pathname.includes("192") ? ICON192 : ICON512);
       return new Response(Uint8Array.from(b, c => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
     }
-    if (url.pathname === "/" || url.pathname === "/admin") return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (url.pathname === "/" || url.pathname === "/admin") return new Response(url.pathname === "/admin" ? PAGE.replace('href="/manifest.json"', 'href="/admin-manifest.json"').replace('content="WM-Tippspiel"', 'content="Tipp-Admin"').replace('<title>Darts-WM Tippspiel 2027</title>', '<title>Tippspiel Admin</title>') : PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     return new Response("Nicht gefunden", { status: 404 });
   },
   async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },

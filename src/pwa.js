@@ -30,9 +30,26 @@ export const MANIFEST = JSON.stringify({
   short_name: "WM-Tippspiel",
   start_url: "/",
   scope: "/",
+  id: "/",
   display: "standalone",
   background_color: "#f4f1e8",
   theme_color: "#0f2a1d",
+  lang: "de",
+  icons: [
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+  ],
+});
+
+export const MANIFEST_ADMIN = JSON.stringify({
+  name: "Tippspiel Admin",
+  short_name: "Tipp-Admin",
+  start_url: "/admin",
+  scope: "/",
+  id: "/admin",
+  display: "standalone",
+  background_color: "#f4f1e8",
+  theme_color: "#c8102e",
   lang: "de",
   icons: [
     { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
