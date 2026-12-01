@@ -6,3 +6,6 @@ compatibility_date = "2025-07-18"
 binding = "DB"
 database_name = "darts-tippspiel"
 database_id = "687f0dca-687d-473d-a557-d879484ecb06"
+
+[triggers]
+crons = ["*/5 * * * *"]

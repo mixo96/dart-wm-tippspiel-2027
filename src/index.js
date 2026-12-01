@@ -1,5 +1,8 @@
 import { DRAW, GER } from "./draw.js";
 import { PAGE } from "./page.js";
+import { ICON192, ICON512 } from "./icons.js";
+import { SW, MANIFEST } from "./pwa.js";
+import { vapidKeys, sendPush } from "./push.js";
 
 // ---- Turnier-Struktur ----
 const ROUNDS = ["1. Runde", "2. Runde", "3. Runde", "Achtelfinale", "Viertelfinale", "Halbfinale", "Finale"];
@@ -22,6 +25,9 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS times(match TEXT PRIMARY KEY, ts INTEGER, locked INTEGER DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS champ(player_id INTEGER PRIMARY KEY, pick INTEGER, updated INTEGER)",
   "CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT)",
+  "CREATE TABLE IF NOT EXISTS push(endpoint TEXT PRIMARY KEY, player_id INTEGER, test INTEGER DEFAULT 0, created INTEGER)",
+  "CREATE TABLE IF NOT EXISTS reminded(player_id INTEGER, match TEXT, PRIMARY KEY(player_id, match))",
+  "CREATE TABLE IF NOT EXISTS pushmsg(endpoint TEXT PRIMARY KEY, title TEXT, body TEXT, created INTEGER)",
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -198,6 +204,43 @@ async function api(req, env, path) {
     return json({ ok: true });
   }
 
+
+  // ---- Erinnerungen (Web Push) ----
+  if (path === "/api/push/key") { await setSetting(db, "origin", new URL(req.url).origin); return json({ key: (await vapidKeys(db, setting, setSetting)).pub }); }
+  if (path === "/api/push/subscribe") {
+    if (!me || me.admin) return err("Bitte erst anmelden.", 401);
+    const ep = String(body.endpoint || "");
+    if (!/^https:\/\//.test(ep) || ep.length > 1000) return err("Ungültige Anmeldung für Benachrichtigungen.");
+    await setSetting(db, "origin", new URL(req.url).origin);
+    await db.prepare("INSERT INTO push(endpoint, player_id, created) VALUES(?,?,?) ON CONFLICT(endpoint) DO UPDATE SET player_id=excluded.player_id").bind(ep, me.player_id, Date.now()).run();
+    return json({ ok: true });
+  }
+  if (path === "/api/push/unsubscribe") {
+    if (!me) return err("Bitte erst anmelden.", 401);
+    await db.prepare("DELETE FROM push WHERE endpoint=? AND player_id=?").bind(String(body.endpoint || ""), me.player_id).run();
+    return json({ ok: true });
+  }
+  if (path === "/api/push/status") {
+    if (!me || me.admin) return json({ on: false });
+    const r = await db.prepare("SELECT 1 FROM push WHERE endpoint=? AND player_id=?").bind(String(body.endpoint || ""), me.player_id).first();
+    return json({ on: !!r });
+  }
+  if (path === "/api/push/test") {
+    if (!me || me.admin) return err("Bitte erst anmelden.", 401);
+    const ep = String(body.endpoint || "");
+    const r = await db.prepare("SELECT endpoint FROM push WHERE endpoint=? AND player_id=?").bind(ep, me.player_id).first();
+    if (!r) return err("Erinnerungen sind auf diesem Handy nicht aktiv.");
+    await db.prepare("INSERT INTO pushmsg(endpoint,title,body,created) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET title=excluded.title, body=excluded.body, created=excluded.created").bind(ep, "Test geklappt 🎯", "So sieht deine Tipp-Erinnerung aus.", Date.now()).run();
+    const res = await sendPush(db, ep, setting, setSetting);
+    if (res === "gone") { await db.prepare("DELETE FROM push WHERE endpoint=?").bind(ep).run(); return err("Dieses Handy ist nicht mehr angemeldet. Bitte Erinnerungen neu einschalten."); }
+    if (res !== "ok") return err("Senden hat nicht geklappt (" + res + ").");
+    return json({ ok: true });
+  }
+  if (path === "/api/push/info") {
+    const r = await db.prepare("SELECT title, body FROM pushmsg WHERE endpoint=?").bind(String(body.endpoint || "")).first();
+    return json(r || { title: "Darts-WM Tippspiel", body: "Ein Spiel beginnt bald – hast du schon getippt?" });
+  }
+
   if (path === "/api/logout") { if (me) await db.prepare("DELETE FROM sessions WHERE token=?").bind(me.token).run(); return json({ ok: true }); }
 
   // ---- Admin ----
@@ -255,7 +298,7 @@ async function api(req, env, path) {
     }
     if (path === "/api/admin/player") {
       const pid = Number(body.id);
-      if (body.delete) { await db.batch(["DELETE FROM tips WHERE player_id=?", "DELETE FROM champ WHERE player_id=?", "DELETE FROM sessions WHERE player_id=? AND admin=0", "DELETE FROM players WHERE id=?"].map(q => db.prepare(q).bind(pid))); return json({ ok: true }); }
+      if (body.delete) { await db.batch(["DELETE FROM tips WHERE player_id=?", "DELETE FROM champ WHERE player_id=?", "DELETE FROM sessions WHERE player_id=? AND admin=0", "DELETE FROM push WHERE player_id=?", "DELETE FROM reminded WHERE player_id=?", "DELETE FROM players WHERE id=?"].map(q => db.prepare(q).bind(pid))); return json({ ok: true }); }
       if (body.newPin !== undefined) {
         if (!validPin(body.newPin)) return err("Die PIN muss genau 4 Ziffern haben.");
         const salt = randHex(8);
@@ -273,6 +316,35 @@ async function api(req, env, path) {
   return err("Nicht gefunden", 404);
 }
 
+// Alle 5 Minuten: Wer hat ein Spiel in den nächsten 35 Minuten noch nicht getippt?
+async function remind(env) {
+  const db = env.DB; await ensureSchema(db);
+  const now = Date.now(), soon = now + 35 * 60e3;
+  const { tips, R, T } = await loadAll(db);
+  const { part } = bracket(R);
+  const due = ALL_IDS.filter(id => T[id] && T[id].ts && T[id].ts > now && T[id].ts <= soon && !isLocked(id, R, T, now) && part[id][0] !== null && part[id][1] !== null);
+  if (!due.length) return;
+  const subs = (await db.prepare("SELECT endpoint, player_id FROM push").all()).results;
+  const done = new Set((await db.prepare("SELECT player_id, match FROM reminded").all()).results.map(r => r.player_id + "|" + r.match));
+  const byPlayer = {};
+  for (const s of subs) {
+    const open = due.filter(id => !tips.some(t => t.player_id === s.player_id && t.match === id) && !done.has(s.player_id + "|" + id));
+    if (open.length) (byPlayer[s.player_id] ||= { open, eps: [] }).eps.push(s.endpoint);
+  }
+  for (const [pid, { open, eps }] of Object.entries(byPlayer)) {
+    const names = open.map(id => PLAYERS[part[id][0]].n.split(" ").pop() + " – " + PLAYERS[part[id][1]].n.split(" ").pop());
+    const mins = Math.max(1, Math.round((Math.min(...open.map(id => T[id].ts)) - now) / 60e3));
+    const title = open.length === 1 ? "Noch nicht getippt: " + names[0] : open.length + " Spiele noch nicht getippt";
+    const bodyTxt = (open.length === 1 ? "" : names.slice(0, 4).join(", ") + (open.length > 4 ? " …" : "") + " – ") + "Los geht's in " + mins + " Minuten. Jetzt schnell tippen!";
+    for (const ep of eps) {
+      await db.prepare("INSERT INTO pushmsg(endpoint,title,body,created) VALUES(?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET title=excluded.title, body=excluded.body, created=excluded.created").bind(ep, title, bodyTxt, now).run();
+      const res = await sendPush(db, ep, setting, setSetting);
+      if (res === "gone") await db.prepare("DELETE FROM push WHERE endpoint=?").bind(ep).run();
+    }
+    await db.batch(open.map(id => db.prepare("INSERT OR IGNORE INTO reminded(player_id, match) VALUES(?,?)").bind(+pid, id)));
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -280,7 +352,14 @@ export default {
       try { return await api(req, env, url.pathname); }
       catch (e) { return err("Serverfehler: " + (e && e.message || e), 500); }
     }
+    if (url.pathname === "/sw.js") return new Response(SW, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
+    if (url.pathname === "/manifest.json") return new Response(MANIFEST, { headers: { "content-type": "application/manifest+json" } });
+    if (url.pathname === "/icon-192.png" || url.pathname === "/icon-512.png") {
+      const b = atob(url.pathname.includes("192") ? ICON192 : ICON512);
+      return new Response(Uint8Array.from(b, c => c.charCodeAt(0)), { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+    }
     if (url.pathname === "/" || url.pathname === "/admin") return new Response(PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     return new Response("Nicht gefunden", { status: 404 });
   },
+  async scheduled(event, env, ctx) { ctx.waitUntil(remind(env)); },
 };

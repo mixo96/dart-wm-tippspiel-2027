@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f2a1d">
 <title>Darts-WM Tippspiel 2027</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WM-Tippspiel">
 <style>
 :root{--bg:#f4f1e8;--card:#fff;--ink:#14201a;--mute:#5d6b63;--line:#ddd6c6;--green:#0f2a1d;--red:#c8102e;--gold:#ffce00;--goldbg:#fff2b8;--ok:#1d7a45;--okbg:#dff3e6}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -79,6 +84,13 @@ nav.tabs button.on svg{stroke:var(--red)}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f0ece2}
 .toggle input{width:26px;height:26px;flex:none}
 .note{font-size:14px;color:var(--mute)}
+.bell{display:flex;gap:12px;align-items:flex-start;background:#fff;border:2px solid var(--gold);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.bell svg{width:28px;height:28px;flex:none;stroke:var(--green);margin-top:2px}
+.bell.on{border-color:var(--ok);background:var(--okbg)}
+.bell b{display:block}
+.bell .btn{margin-top:8px}
+.bell .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bell ol{margin:6px 0 0;padding-left:20px;font-size:15px}
 </style>
 </head>
 <body>
@@ -153,6 +165,48 @@ function matchCard(m){
   return h+`</div>`;
 }
 function roundsAvail(){return S.rounds.map((n,r)=>({r,n,ms:S.matches.filter(m=>m.r===r&&m.p[0]!==null&&m.p[1]!==null)})).filter(x=>x.ms.length)}
+
+// ---- Erinnerungen ----
+let PUSH={st:"loading"};
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const b64=s=>{const p="=".repeat((4-s.length%4)%4);const r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function pushInit(){
+  if(ADMIN)return;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){PUSH={st:isIOS&&!standalone?"ios":"nosupport"};return}
+  try{
+    const reg=await navigator.serviceWorker.register("/sw.js");
+    if(Notification.permission==="denied"){PUSH={st:"denied"};return}
+    const sub=await reg.pushManager.getSubscription();
+    if(sub&&S&&S.me){const r=await call("/api/push/status",{endpoint:sub.endpoint});if(r.on){PUSH={st:"on",ep:sub.endpoint};return}await call("/api/push/subscribe",{endpoint:sub.endpoint});PUSH={st:"on",ep:sub.endpoint};return}
+    PUSH={st:"off"};
+  }catch(e){PUSH={st:"nosupport"}}
+}
+async function pushOn(){
+  const perm=await Notification.requestPermission();
+  if(perm!=="granted"){PUSH={st:perm==="denied"?"denied":"off"};render();toast("Benachrichtigungen wurden nicht erlaubt");return}
+  const reg=await navigator.serviceWorker.ready;
+  const {key}=await call("/api/push/key");
+  const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)});
+  await call("/api/push/subscribe",{endpoint:sub.endpoint});
+  PUSH={st:"on",ep:sub.endpoint};
+}
+async function pushOff(){
+  const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub){await call("/api/push/unsubscribe",{endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe().catch(()=>{})}
+  PUSH={st:"off"};
+}
+const BELL='<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></svg>';
+function bellCard(){
+  const st=PUSH.st;
+  if(st==="loading")return"";
+  const head=`<b>Tipp-Erinnerung aufs Handy</b><span class="note">Du bekommst eine Nachricht, wenn ein Spiel in 30 Minuten beginnt und du noch nicht getippt hast.</span>`;
+  if(st==="on")return `<div class="bell on">${BELL}<div><b>Erinnerung ist an ✓</b><span class="note">Spätestens 30 Minuten vor Spielbeginn kommt eine Nachricht, falls dein Tipp noch fehlt.</span><div class="acts"><button class="btn sm sec" id="ptest">Test schicken</button><button class="btn sm sec" id="poff">Ausschalten</button></div></div></div>`;
+  if(st==="off")return `<div class="bell">${BELL}<div>${head}<button class="btn" id="pon">Erinnerung einschalten</button></div></div>`;
+  if(st==="ios")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Am iPhone geht das nur, wenn die Seite auf dem Startbildschirm liegt:</span><ol><li>Unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben)</li><li><b>„Zum Home-Bildschirm“</b> wählen</li><li>Das neue Symbol <b>WM-Tippspiel</b> öffnen und hier einschalten</li></ol></div></div>`;
+  if(st==="denied")return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen deines Browsers bzw. Handys, dann lade die Seite neu.</span></div></div>`;
+  return `<div class="bell">${BELL}<div>${head}<span class="note" style="display:block;margin-top:6px">Dieser Browser kann leider keine Benachrichtigungen. Am besten mit Chrome (Android) oder Safari (iPhone) öffnen.</span></div></div>`;
+}
 function viewMatches(){
   const rs=roundsAvail();
   if(!rs.length)return `<p class="empty">Noch keine Spiele.</p>`;
@@ -161,7 +215,7 @@ function viewMatches(){
   let ms=rs.find(x=>x.r===round).ms;
   const total=ms.length;
   if(onlyOpen)ms=ms.filter(m=>ADMIN?!m.res:!m.locked);
-  let h=`<div class="chips">${chips}</div>`;
+  let h=(ADMIN?"":bellCard())+`<div class="chips">${chips}</div>`;
   h+=`<div class="toggle" style="border:0;padding:0 4px 10px"><span>${ADMIN?"Nur Spiele ohne Ergebnis":"Nur offene Spiele"}</span><input type="checkbox" id="oo" ${onlyOpen?"checked":""}></div>`;
   if(ADMIN){const op=ms.filter(m=>!m.locked).map(m=>m.id);h+=`<div class="card note">Tipps sperren, sobald ein Spieltag losgeht – oder eine Startzeit eintragen, dann sperrt es automatisch. Mit Ergebnis ist ein Spiel immer gesperrt.${op.length?`<button class="btn sec" data-lkall="${op.join(",")}">Alle ${op.length} angezeigten Spiele sperren</button>`:""}</div>`}
   if(!ms.length)h+=`<p class="empty">${onlyOpen?`Hier ist alles erledigt. <br>Schalter oben aus, um alle ${total} Spiele zu sehen.`:"Keine Spiele."}</p>`;
@@ -251,7 +305,7 @@ function adminLogin(){
   return adminSetup?`<div class="card"><h2 style="margin:0 0 4px">Spielleiter-Anmeldung</h2><label for="ap">Admin-PIN (6 Ziffern)</label><input id="ap" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="alog">Anmelden</button><div class="msg" id="am"></div></div>`
   :`<div class="card"><h2 style="margin:0 0 4px">Spielleiter einrichten</h2><p class="note">Leg jetzt deine geheime Admin-PIN fest. Damit trägst du Ergebnisse ein. Das geht nur ein einziges Mal.</p><label for="ap">Neue Admin-PIN (6 Ziffern)</label><input id="ap" type="password" inputmode="numeric" maxlength="6"><button class="btn" id="aset">Festlegen</button><div class="msg" id="am"></div></div>`;
 }
-async function refresh(){await load();if(ADMIN&&S.me){try{ADM=await call("/api/admin/settings",{})}catch(e){}}render()}
+async function refresh(){const was=S&&S.me;await load();if(!was&&S.me&&!ADMIN&&PUSH.st!=="on")pushInit().then(render);if(ADMIN&&S.me){try{ADM=await call("/api/admin/settings",{})}catch(e){}}render()}
 async function act(fn,ok){if(busy)return;busy=true;try{await fn();if(ok)toast(ok);await refresh()}catch(e){toast(e.message)}finally{busy=false}}
 
 document.addEventListener("click",e=>{
@@ -267,6 +321,9 @@ document.addEventListener("click",e=>{
   if(d.chclr){act(()=>call("/api/champ",{clear:true}),"Tipp zurückgezogen");return}
   if(d.setpin){const v=$(`[data-npin="${d.setpin}"]`).value.trim();act(()=>call("/api/admin/player",{id:+d.setpin,newPin:v}),"PIN geändert");return}
   if(d.del){if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Wirklich löschen?";setTimeout(()=>{b.dataset.sure="";b.textContent="Löschen"},4000);return}act(()=>call("/api/admin/player",{id:+d.del,delete:true}),"Gelöscht");return}
+  if(b.id==="pon"){act(pushOn,"Erinnerung ist an");return}
+  if(b.id==="poff"){act(pushOff,"Erinnerung aus");return}
+  if(b.id==="ptest"){act(()=>call("/api/push/test",{endpoint:PUSH.ep}),"Test geschickt – kommt gleich");return}
   if(b.id==="logout"){call("/api/logout",{}).catch(()=>{});setToken(null);view=null;refresh();return}
   if(b.id==="cp"){navigator.clipboard.writeText(location.origin+"/").then(()=>toast("Link kopiert"),()=>toast("Kopieren ging nicht"));return}
   if(b.id==="dologin"){const n=$("#ln").value,p=$("#lp").value.trim();if(!n){$("#lm").textContent="Bitte deinen Namen wählen.";return}
@@ -288,7 +345,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{if(e.target.id==="q"){search=e.target.value;const pos=e.target.selectionStart;render();const q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S)refresh().catch(()=>{})});
 (async()=>{
-  try{await refresh();if(ADMIN&&!S.me){adminSetup=(await call("/api/admin/status")).setup;render()}}
+  try{await refresh();pushInit().then(()=>{if(S&&S.me)render()});if(ADMIN&&!S.me){adminSetup=(await call("/api/admin/status")).setup;render()}}
   catch(e){app.innerHTML=`<p class="empty">Verbindung klappt gerade nicht. Bitte Seite neu laden.</p>`}
 })();
 }
