@@ -40,7 +40,7 @@ input:focus,select:focus{outline:none;border-color:var(--green)}
 .st{font-weight:700}.st.open{color:var(--ok)}.st.lock{color:var(--red)}
 .pl{display:flex;align-items:center;gap:8px;padding:9px 12px;font-weight:700;font-size:18px}
 .pl+.pl{border-top:1px dashed var(--line)}
-.pl .sd{font-size:13px;color:var(--mute);min-width:24px}
+.pl .sd{font-size:13px;color:var(--mute);min-width:36px}
 .pl .sc{margin-left:auto;font-size:22px;min-width:26px;text-align:right}
 .pl.de{background:var(--goldbg);box-shadow:inset 5px 0 var(--gold)}
 .pl.won{color:var(--ok)}
@@ -140,11 +140,12 @@ const I={
 };
 const TABS=ADMIN?[["res","Ergebnisse"],["tab","Tabelle"],["ppl","Spieler"],["set","Mehr"]]:[["tip","Tippen"],["tab","Tabelle"],["cup","Weltmeister"],["info","Regeln"]];
 
+const wrTxt=p=>p.wr?"#"+p.wr:"–";
 function pname(i,short){if(i===null)return"…";const p=S.players[i];return short?p.n.split(" ").slice(-1)[0]:p.n}
 function plLine(i,score,won){
   if(i===null)return `<div class="pl"><span class="sd"></span><span style="color:var(--mute);font-weight:500">steht noch nicht fest</span></div>`;
   const p=S.players[i];
-  return `<div class="pl${p.de?" de":""}${won?" won":""}"><span class="sd">${p.seed||""}</span>${p.de?'<i class="flag"></i>':""}<span>${esc(p.n)}</span>${score!==undefined?`<span class="sc">${score}</span>`:""}</div>`;
+  return `<div class="pl${p.de?" de":""}${won?" won":""}"><span class="sd">${wrTxt(p)}</span>${p.de?'<i class="flag"></i>':""}<span>${esc(p.n)}</span>${score!==undefined?`<span class="sc">${score}</span>`:""}</div>`;
 }
 const fmtTime=ts=>new Date(ts).toLocaleString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 function scoreButtons(m,sel,kind){
@@ -317,8 +318,8 @@ function viewChamp(){
     h+=`<div class="card"><div class="note">Dein Tipp</div><div class="big">${c.mine!==null?esc(pname(c.mine)):"– noch keiner –"}</div>`;
     if(!c.locked){
       const q=search.toLowerCase();
-      const list=S.players.map((p,i)=>({p,i})).filter(x=>!q||x.p.n.toLowerCase().includes(q)).sort((x,y)=>(x.p.seed||999)-(y.p.seed||999)||x.p.n.localeCompare(y.p.n));
-      h+=`<label for="q">Spieler suchen</label><input id="q" value="${esc(search)}" placeholder="z. B. Schindler" autocomplete="off"><div class="list">${list.map(x=>`<button class="${c.mine===x.i?"on":""}" data-ch="${x.i}">${x.p.de?'<i class="flag"></i>':""}<span style="flex:1">${esc(x.p.n)}</span><span class="note">${x.p.seed?"Nr. "+x.p.seed:""}</span></button>`).join("")}</div>${c.mine!==null?`<button class="btn sec" data-chclr="1">Tipp zurückziehen</button>`:""}`;
+      const list=S.players.map((p,i)=>({p,i})).filter(x=>!q||x.p.n.toLowerCase().includes(q)).sort((x,y)=>(x.p.wr||999)-(y.p.wr||999)||x.p.n.localeCompare(y.p.n));
+      h+=`<label for="q">Spieler suchen</label><input id="q" value="${esc(search)}" placeholder="z. B. Schindler" autocomplete="off"><div class="list">${list.map(x=>`<button class="${c.mine===x.i?"on":""}" data-ch="${x.i}">${x.p.de?'<i class="flag"></i>':""}<span style="flex:1">${esc(x.p.n)}</span><span class="note">${wrTxt(x.p)}</span></button>`).join("")}</div>${c.mine!==null?`<button class="btn sec" data-chclr="1">Tipp zurückziehen</button>`:""}`;
     }else h+=`<p class="note">Der Weltmeister-Tipp ist geschlossen.</p>`;
     h+=`</div>`;
   }
@@ -336,7 +337,7 @@ function viewRules(){
   <li>Extra und freiwillig: <b>Weltmeister-Tipp</b> für 5 €, eigener Topf.</li>
   <li>Satzlängen: 1. + 2. Runde bis 3, 3. Runde + Achtelfinale bis 4, Viertelfinale bis 5, Halbfinale bis 6, Finale bis 7 Sätze.</li>
   <li>Halbfinalisten, Viertelsieger usw. werden nicht extra getippt.</li></ol>
-  <p class="note">Deutsche Spieler sind gelb mit Flagge markiert. PIN vergessen? Michael kann sie zurücksetzen.</p>${S&&S.me&&!ADMIN?`<button class="btn sec" data-guide="guide">App aufs Handy & Erinnerung einrichten</button>`:""}</div>`;
+  <p class="note"><b>#12</b> neben dem Namen = Platz in der PDC-Weltrangliste (Stand ${S&&S.rankDate?S.rankDate:"vor der WM"}). <b>–</b> = nicht in der Weltrangliste (über eine Qualifikation dabei).</p><p class="note">Deutsche Spieler sind gelb mit Flagge markiert. PIN vergessen? Michael kann sie zurücksetzen.</p>${S&&S.me&&!ADMIN?`<button class="btn sec" data-guide="guide">App aufs Handy & Erinnerung einrichten</button>`:""}</div>`;
 }
 function viewPlayers(){
   const ps=S.admin.players;

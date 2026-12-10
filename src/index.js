@@ -1,4 +1,4 @@
-import { DRAW, GER } from "./draw.js";
+import { DRAW, GER, RANK, RANK_DATE } from "./draw.js";
 import { PAGE } from "./page.js";
 import { ICON192, ICON512 } from "./icons.js";
 import { SW, MANIFEST, MANIFEST_ADMIN } from "./pwa.js";
@@ -10,7 +10,7 @@ const FIRST_TO = [3, 3, 4, 4, 5, 6, 7];
 const PLAYERS = DRAW.flat().map(t => {
   const m = t.match(/^\((\d+)\) (.+)$/);
   const n = m ? m[2] : t;
-  return { n, seed: m ? +m[1] : 0, de: GER.includes(n) };
+  return { n, seed: m ? +m[1] : 0, de: GER.includes(n), wr: RANK[n] || 0 };
 });
 const ALL_IDS = [];
 for (let r = 0; r < 7; r++) for (let i = 0; i < 64 >> r; i++) ALL_IDS.push(r + "-" + i);
@@ -119,7 +119,7 @@ async function state(db, me) {
   const champTips = champ.map(c => ({ n: players.find(p => p.id === c.player_id)?.name || "?", pick: c.pick, player_id: c.player_id }));
   const champPaid = players.filter(p => p.champ_paid).length;
   const out = {
-    players: PLAYERS, rounds: ROUNDS, firstTo: FIRST_TO, matches, table,
+    players: PLAYERS, rankDate: RANK_DATE, rounds: ROUNDS, firstTo: FIRST_TO, matches, table,
     pot: { total: pot, paidCount, playerCount: players.length, split: SPLIT.map(s => Math.round(pot * s) / 100) },
     champ: {
       locked: champLocked, champion, potTotal: (champPaid || champ.length) * POT_CHAMP, count: champ.length, paidCount: champPaid,
