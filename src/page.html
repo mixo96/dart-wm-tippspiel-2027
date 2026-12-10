@@ -307,13 +307,13 @@ function viewTable(){
   const rows=S.table.map(s=>`<tr class="${s.name===me?"me":""}"><td class="n">${s.rank}.</td><td>${esc(s.name)}</td><td class="n">${s.exact}</td><td class="n"><b>${s.pts}</b></td></tr>`).join("");
   const p=S.pot;
   return `<h2>Tabelle</h2><div class="card"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Exakt</th><th class="n">Punkte</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="note">Noch niemand angemeldet.</td></tr>`}</tbody></table></div>
-  <div class="card"><b>Topf: ${p.total} €</b><div class="note">${p.paidCount?`${p.paidCount} von ${p.playerCount} haben ihre 10 € bezahlt`:`${p.playerCount} Mitspieler × 10 €`}</div>
+  <div class="card"><b>Topf: ${p.total} €</b><div class="note">${p.paidCount?`${p.paidCount} von ${p.playerCount} haben ihre 10 € bezahlt`:`${p.playerCount} Mitspieler × 10 €`}${p.champRollover?` + ${p.champRollover} € aus dem Weltmeister-Topf (niemand hat richtig getippt)`:""}</div>
   <div class="pot"><div>1. Platz<b>${p.split[0]} €</b>50 %</div><div>2. Platz<b>${p.split[1]} €</b>30 %</div><div>3. Platz<b>${p.split[2]} €</b>20 %</div></div>
   <p class="note">Bei Punktgleichheit zählen zuerst die exakten Tipps. Ist auch das gleich, teilen sich die Spieler die Plätze.</p></div>`;
 }
 function viewChamp(){
-  const c=S.champ;let h=`<h2>Weltmeister-Tipp</h2><div class="card"><b>Extra-Topf: ${c.potTotal} €</b><div class="note">Freiwillig, 5 € Einsatz, unabhängig vom Tippspiel. Wer den Weltmeister richtig tippt, gewinnt – bei mehreren wird geteilt.</div></div>`;
-  if(c.champion!==null){const win=(c.all||[]).filter(t=>t.pick===c.champion).map(t=>t.n);h+=`<div class="card"><div class="note">Weltmeister</div><div class="big">${esc(pname(c.champion))}</div>${c.all?`<div>${win.length?"Richtig getippt: <b>"+win.map(esc).join(", ")+"</b>":"Niemand hat richtig getippt."}</div>`:""}</div>`}
+  const c=S.champ;let h=`<h2>Weltmeister-Tipp</h2><div class="card"><b>Extra-Topf: ${c.potTotal} €</b><div class="note">Freiwillig, 5 € Einsatz, unabhängig vom Tippspiel. Wer den Weltmeister richtig tippt, gewinnt – bei mehreren wird geteilt.</div><p class="note"><b>Tippt niemand den Weltmeister richtig, kommt der Extra-Topf in den Topf vom Tippspiel</b> und wird mit 50/30/20 an Platz 1–3 verteilt.</p></div>`;
+  if(c.champion!==null){const win=(c.all||[]).filter(t=>t.pick===c.champion).map(t=>t.n);h+=`<div class="card"><div class="note">Weltmeister</div><div class="big">${esc(pname(c.champion))}</div>${c.all?`<div>${win.length?"Richtig getippt: <b>"+win.map(esc).join(", ")+"</b>":"Niemand hat richtig getippt."+(c.rollover?` Die ${c.rollover} € kommen in den Topf vom Tippspiel.`:"")}</div>`:""}</div>`}
   if(!ADMIN){
     h+=`<div class="card"><div class="note">Dein Tipp</div><div class="big">${c.mine!==null?esc(pname(c.mine)):"– noch keiner –"}</div>`;
     if(!c.locked){
@@ -334,7 +334,7 @@ function viewRules(){
   <li>Tippen geht bis kurz vor Spielbeginn. Danach ist das Spiel gesperrt und du siehst die Tipps der anderen.</li>
   <li>Spiele der nächsten Runde erscheinen, sobald beide Gegner feststehen.</li>
   <li>Einsatz <b>10 €</b>. Der Topf geht an Platz 1–3: 50 %, 30 %, 20 %.</li>
-  <li>Extra und freiwillig: <b>Weltmeister-Tipp</b> für 5 €, eigener Topf.</li>
+  <li>Extra und freiwillig: <b>Weltmeister-Tipp</b> für 5 €, eigener Topf. Tippt niemand den Weltmeister richtig, kommt dieses Geld in den Topf vom Tippspiel.</li>
   <li>Satzlängen: 1. + 2. Runde bis 3, 3. Runde + Achtelfinale bis 4, Viertelfinale bis 5, Halbfinale bis 6, Finale bis 7 Sätze.</li>
   <li>Halbfinalisten, Viertelsieger usw. werden nicht extra getippt.</li></ol>
   <p class="note"><b>#12</b> neben dem Namen = Platz in der PDC-Weltrangliste (Stand ${S&&S.rankDate?S.rankDate:"vor der WM"}). <b>–</b> = nicht in der Weltrangliste (über eine Qualifikation dabei).</p><p class="note">Deutsche Spieler sind gelb mit Flagge markiert. PIN vergessen? Michael kann sie zurücksetzen.</p>${S&&S.me&&!ADMIN?`<button class="btn sec" data-guide="guide">App aufs Handy & Erinnerung einrichten</button>`:""}</div>`;

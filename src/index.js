@@ -114,15 +114,18 @@ async function state(db, me) {
   const table = standings(players, tips, R);
   const paidCount = players.filter(p => p.paid).length;
   const potBase = paidCount || players.length;
-  const pot = potBase * POT_MAIN;
   const champion = W["6-0"] ?? null;
   const champTips = champ.map(c => ({ n: players.find(p => p.id === c.player_id)?.name || "?", pick: c.pick, player_id: c.player_id }));
   const champPaid = players.filter(p => p.champ_paid).length;
+  const champPot = (champPaid || champ.length) * POT_CHAMP;
+  // Hat niemand den Weltmeister richtig getippt, geht der Extra-Topf in den Tippspiel-Topf
+  const champRollover = champion !== null && champPot > 0 && !champ.some(c => c.pick === champion) ? champPot : 0;
+  const pot = potBase * POT_MAIN + champRollover;
   const out = {
     players: PLAYERS, rankDate: RANK_DATE, rounds: ROUNDS, firstTo: FIRST_TO, matches, table,
-    pot: { total: pot, paidCount, playerCount: players.length, split: SPLIT.map(s => Math.round(pot * s) / 100) },
+    pot: { total: pot, champRollover, paidCount, playerCount: players.length, split: SPLIT.map(s => Math.round(pot * s) / 100) },
     champ: {
-      locked: champLocked, champion, potTotal: (champPaid || champ.length) * POT_CHAMP, count: champ.length, paidCount: champPaid,
+      locked: champLocked, champion, potTotal: champPot, rollover: champRollover, count: champ.length, paidCount: champPaid,
       mine: me && !me.admin ? (champ.find(c => c.player_id === me.player_id)?.pick ?? null) : null,
       all: champLocked || (me && me.admin) ? champTips.map(c => ({ n: c.n, pick: c.pick })) : null,
     },
