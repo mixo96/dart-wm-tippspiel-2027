@@ -296,7 +296,7 @@ function viewMatches(){
   const chips=rs.map(x=>{const open=ADMIN?x.ms.filter(m=>!m.res).length:x.ms.filter(m=>!m.locked&&!m.mine).length;return `<button class="chip${x.r===round?" on":""}" data-round="${x.r}">${x.n}${open?`<span class="bd">${open}</span>`:""}</button>`}).join("");
   let ms=rs.find(x=>x.r===round).ms;
   const total=ms.length;
-  if(onlyOpen)ms=ms.filter(m=>ADMIN?!m.res:!m.locked);
+  if(onlyOpen)ms=ms.filter(m=>ADMIN?!m.res:(!m.locked||isToday(m.ts)));
   let h=(ADMIN?"":bellCard())+`<div class="chips">${chips}</div>`;
   h+=`<div class="toggle" style="border:0;padding:0 4px 10px"><span>${ADMIN?"Nur Spiele ohne Ergebnis":"Nur offene Spiele"}</span><input type="checkbox" id="oo" ${onlyOpen?"checked":""}></div>`;
   if(ADMIN){const op=ms.filter(m=>!m.locked).map(m=>m.id);h+=`<div class="card note">Tipps sperren, sobald ein Spieltag losgeht – oder eine Startzeit eintragen, dann sperrt es automatisch. Mit Ergebnis ist ein Spiel immer gesperrt.${op.length?`<button class="btn sec" data-lkall="${op.join(",")}">Alle ${op.length} angezeigten Spiele sperren</button>`:""}</div>`}
@@ -306,6 +306,7 @@ function viewMatches(){
   for(const m of ms){const d=dayLabel(m.ts);if(d!==last){h+=`<div class="day">${d}</div>`;last=d}h+=matchCard(m)}
   return h;
 }
+function isToday(ts){if(!ts)return false;const a=new Date(ts),b=new Date();return a.toDateString()===b.toDateString()}
 function dayLabel(ts){
   if(!ts)return "Termin noch offen";
   const d=new Date(ts),t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);
