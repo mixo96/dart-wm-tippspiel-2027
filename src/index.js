@@ -15,7 +15,7 @@ const PLAYERS = DRAW.flat().map(t => {
 const ALL_IDS = [];
 for (let r = 0; r < 7; r++) for (let i = 0; i < 64 >> r; i++) ALL_IDS.push(r + "-" + i);
 const PTS_EXACT = 3, PTS_WINNER = 1;
-const POT_MAIN = 10, POT_CHAMP = 5, SPLIT = [50, 30, 20];
+const POT_MAIN = 10, POT_CHAMP = 5, SPLIT = [75, 25];
 
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS players(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE COLLATE NOCASE, salt TEXT, pin TEXT, paid INTEGER DEFAULT 0, champ_paid INTEGER DEFAULT 0, fails INTEGER DEFAULT 0, fail_until INTEGER DEFAULT 0, created INTEGER)",
