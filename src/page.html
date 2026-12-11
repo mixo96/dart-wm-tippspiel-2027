@@ -34,6 +34,7 @@ input:focus,select:focus{outline:none;border-color:var(--green)}
 .chip{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--line);background:#fff;font:600 15px system-ui,sans-serif;color:var(--ink);scroll-snap-align:start}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip .bd{display:inline-block;background:var(--red);color:#fff;border-radius:10px;padding:0 7px;margin-left:6px;font-size:13px}
+.day{margin:18px 4px 8px;font:800 15px system-ui,sans-serif;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}.day:first-of-type{margin-top:4px}
 .m{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
 .m .hd{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;background:#f7f4ec;font-size:14px;color:var(--mute);border-bottom:1px solid var(--line)}
 .m .hd b{color:var(--ink)}
@@ -300,7 +301,17 @@ function viewMatches(){
   h+=`<div class="toggle" style="border:0;padding:0 4px 10px"><span>${ADMIN?"Nur Spiele ohne Ergebnis":"Nur offene Spiele"}</span><input type="checkbox" id="oo" ${onlyOpen?"checked":""}></div>`;
   if(ADMIN){const op=ms.filter(m=>!m.locked).map(m=>m.id);h+=`<div class="card note">Tipps sperren, sobald ein Spieltag losgeht – oder eine Startzeit eintragen, dann sperrt es automatisch. Mit Ergebnis ist ein Spiel immer gesperrt.${op.length?`<button class="btn sec" data-lkall="${op.join(",")}">Alle ${op.length} angezeigten Spiele sperren</button>`:""}</div>`}
   if(!ms.length)h+=`<p class="empty">${onlyOpen?`Hier ist alles erledigt. <br>Schalter oben aus, um alle ${total} Spiele zu sehen.`:"Keine Spiele."}</p>`;
-  return h+ms.map(matchCard).join("");
+  ms=[...ms].sort((a,b)=>(a.ts??Infinity)-(b.ts??Infinity)||(+a.id.split("-")[1])-(+b.id.split("-")[1]));
+  let last=null;
+  for(const m of ms){const d=dayLabel(m.ts);if(d!==last){h+=`<div class="day">${d}</div>`;last=d}h+=matchCard(m)}
+  return h;
+}
+function dayLabel(ts){
+  if(!ts)return "Termin noch offen";
+  const d=new Date(ts),t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);
+  const diff=Math.round((x-t)/864e5);
+  const dat=d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"numeric"});
+  return diff===0?"Heute · "+dat:diff===1?"Morgen · "+dat:diff===-1?"Gestern · "+dat:dat;
 }
 function viewTable(){
   const me=S.me&&S.me.name;
