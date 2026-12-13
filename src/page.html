@@ -155,7 +155,7 @@ function scoreButtons(m,sel,kind){
   for(let k=n-1;k>=0;k--){const on=sel&&sel.a===k&&sel.b===n;b+=`<button class="sb${on?" on":""}" data-${kind}="${m.id}" data-a="${k}" data-b="${n}">${k}:${n}</button>`}
   return `<div class="row"><span>${esc(pname(m.p[0],1))} gewinnt</span>${a}</div><div class="row"><span>${esc(pname(m.p[1],1))} gewinnt</span>${b}</div>`;
 }
-const ptsBadge=p=>`<span class="pts p${p}">${p} ${p===1?"Punkt":"Punkte"}</span>`;
+const ptsBadge=p=>`<span class="pts p${p>1?3:p}">${p} ${p===1?"Punkt":"Punkte"}</span>`;
 function others(m){
   if(!m.all||!m.all.length)return m.locked?`<details><summary>Tipps der anderen (0)</summary><div class="others"><p class="note">Niemand hat getippt.</p></div></details>`:"";
   const rows=m.all.slice().sort((x,y)=>y.pts-x.pts||x.n.localeCompare(y.n)).map(t=>`<div><span>${esc(t.n)}</span><span><b>${t.a}:${t.b}</b>${m.res?" · "+t.pts+" P":""}</span></div>`).join("");
@@ -173,7 +173,7 @@ function matchCard(m){
   }else if(!m.locked&&known){
     h+=`<div class="tips"><p>${m.mine?"Dein Tipp – zum Ändern einfach anderes Ergebnis antippen:":"Tipp das Ergebnis in Sätzen:"}</p>${scoreButtons(m,m.mine,"tip")}</div>`;
   }else if(m.locked){
-    const pt=m.res&&m.mine?(m.mine.a===m.res.a&&m.mine.b===m.res.b?3:((m.mine.a>m.mine.b)===(m.res.a>m.res.b)?1:0)):null;
+    const pt=m.res&&m.mine?(m.mine.a===m.res.a&&m.mine.b===m.res.b?S.firstTo[m.r]:((m.mine.a>m.mine.b)===(m.res.a>m.res.b)?1:0)):null;
     h+=`<div class="mine"><span>Dein Tipp: <b>${m.mine?m.mine.a+":"+m.mine.b:"keiner"}</b></span>${pt!==null?ptsBadge(pt):m.res?ptsBadge(0):""}</div>`+others(m);
   }
   return h+`</div>`;
@@ -342,7 +342,7 @@ function viewChamp(){
 function viewRules(){
   return `<h2>So funktioniert's</h2><div class="card rules"><ol>
   <li>Du tippst <b>jedes Spiel</b> mit dem genauen Ergebnis in Sätzen, z. B. 3:1. Einfach antippen, es wird sofort gespeichert.</li>
-  <li><b>3 Punkte</b> für das exakte Ergebnis, <b>1 Punkt</b>, wenn nur der Sieger stimmt.</li>
+  <li><b>Exaktes Ergebnis:</b> so viele Punkte, wie der Sieger Sätze braucht – 1. + 2. Runde <b>3</b>, 3. Runde + Achtelfinale <b>4</b>, Viertelfinale <b>5</b>, Halbfinale <b>6</b>, Finale <b>7 Punkte</b>. Stimmt nur der Sieger: <b>1 Punkt</b>.</li>
   <li>Tippen geht bis kurz vor Spielbeginn. Danach ist das Spiel gesperrt und du siehst die Tipps der anderen.</li>
   <li>Spiele der nächsten Runde erscheinen, sobald beide Gegner feststehen.</li>
   <li>Einsatz <b>10 €</b>. Der Topf geht an Platz 1 und 2: 75 % und 25 %.</li>

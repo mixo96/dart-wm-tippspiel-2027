@@ -14,7 +14,10 @@ const PLAYERS = DRAW.flat().map(t => {
 });
 const ALL_IDS = [];
 for (let r = 0; r < 7; r++) for (let i = 0; i < 64 >> r; i++) ALL_IDS.push(r + "-" + i);
-const PTS_EXACT = 3, PTS_WINNER = 1;
+// Exaktes Ergebnis = so viele Punkte, wie der Sieger Sätze braucht (1./2. Runde 3 … Finale 7); richtiger Sieger 1
+const PTS_WINNER = 1;
+const roundOf = id => +String(id).split("-")[0];
+const ptsExact = id => FIRST_TO[roundOf(id)];
 const POT_MAIN = 10, POT_CHAMP = 5, SPLIT = [75, 25];
 
 const SCHEMA = [
@@ -67,7 +70,8 @@ function bracket(results) {
   return { part, W };
 }
 const validScore = (r, a, b) => { const n = FIRST_TO[r]; return Number.isInteger(a) && Number.isInteger(b) && ((a === n && b >= 0 && b < n) || (b === n && a >= 0 && a < n)); };
-const points = (tip, res) => !tip || !res ? 0 : (tip.a === res.a && tip.b === res.b) ? PTS_EXACT : ((tip.a > tip.b) === (res.a > res.b) ? PTS_WINNER : 0);
+const isExact = (tip, res) => !!tip && !!res && tip.a === res.a && tip.b === res.b;
+const points = (tip, res, id) => !tip || !res ? 0 : isExact(tip, res) ? ptsExact(id ?? tip.match) : ((tip.a > tip.b) === (res.a > res.b) ? PTS_WINNER : 0);
 
 async function loadAll(db) {
   const [players, tips, results, times, champ, champLocked] = await Promise.all([
@@ -91,7 +95,7 @@ function standings(players, tips, R) {
     const s = byP[t.player_id]; if (!s) continue;
     s.tipped++;
     const pt = points(t, R[t.match]);
-    s.pts += pt; if (pt === PTS_EXACT) s.exact++; else if (pt === PTS_WINNER) s.winner++;
+    s.pts += pt; if (isExact(t, R[t.match])) s.exact++; else if (pt === PTS_WINNER) s.winner++;
   }
   const list = Object.values(byP).sort((x, y) => y.pts - x.pts || y.exact - x.exact || x.name.localeCompare(y.name, "de"));
   let rank = 0, prev = null;
@@ -108,7 +112,7 @@ async function state(db, me) {
     const locked = isLocked(id, R, T, now);
     const m = { id, r, p: part[id], res: R[id] || null, ts: T[id]?.ts || null, locked };
     if (me && !me.admin) { const t = tips.find(x => x.player_id === me.player_id && x.match === id); m.mine = t ? { a: t.a, b: t.b } : null; }
-    if (locked || (me && me.admin)) m.all = tips.filter(t => t.match === id).map(t => ({ n: players.find(p => p.id === t.player_id)?.name || "?", a: t.a, b: t.b, pts: points(t, R[id]) }));
+    if (locked || (me && me.admin)) m.all = tips.filter(t => t.match === id).map(t => ({ n: players.find(p => p.id === t.player_id)?.name || "?", a: t.a, b: t.b, pts: points(t, R[id], id) }));
     return m;
   });
   const table = standings(players, tips, R);
