@@ -67,6 +67,19 @@ tr.me td{background:var(--goldbg);font-weight:700}
 .pot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .pot div{background:#f7f4ec;border-radius:10px;padding:10px;text-align:center}
 .pot b{display:block;font-size:22px}
+.fk svg{display:block;width:100%;height:auto;margin-top:8px;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.fk text{font:12px system-ui,sans-serif;fill:var(--mute)}
+.fk text.me{font-weight:800;fill:var(--ink)}
+.fk .sel{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.fk .sel b{flex:1;text-align:center;font-size:15px}
+.fk .sel button{width:44px;height:44px;flex:none;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:800 20px system-ui,sans-serif}
+.fk .sel button:disabled{opacity:.3}
+.fk .leg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.fk .leg button{display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 9px;border:2px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:500 15px system-ui,sans-serif;text-align:left}
+.fk .leg button.on{border-color:var(--ink)}
+.fk .leg i{width:16px;height:4px;border-radius:2px;flex:none}
+.fk .leg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fk .leg small{font-size:12px;color:var(--mute);font-weight:500}
 .big{font-size:30px;font-weight:800;margin:4px 0}
 .list{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}
 .list button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 12px;border:0;border-bottom:1px solid #f0ece2;background:#fff;font:600 17px system-ui,sans-serif;color:var(--ink);text-align:left}
@@ -321,7 +334,60 @@ function viewTable(){
   return `<h2>Tabelle</h2><div class="card"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Exakt</th><th class="n">Punkte</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="note">Noch niemand angemeldet.</td></tr>`}</tbody></table></div>
   <div class="card"><b>Topf: ${p.total} €</b><div class="note">${p.paidCount?`${p.paidCount} von ${p.playerCount} haben ihre 10 € bezahlt`:`${p.playerCount} Mitspieler × 10 €`}${p.champRollover?` + ${p.champRollover} € aus dem Weltmeister-Topf (niemand hat richtig getippt)`:""}</div>
   <div class="pot"><div>1. Platz<b>${p.split[0]} €</b>75 %</div><div>2. Platz<b>${p.split[1]} €</b>25 %</div></div>
-  <p class="note">Bei Punktgleichheit zählen zuerst die exakten Tipps. Ist auch das gleich, teilen sich die Spieler die Plätze.</p></div>`;
+  <p class="note">Bei Punktgleichheit zählen zuerst die exakten Tipps. Ist auch das gleich, teilen sich die Spieler die Plätze.</p></div>`+viewCurve();
+}
+// ---- Fieberkurve: Punktestand nach jeder Session (Nachmittag / Abend, deutsche Zeit) ----
+const FKC=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
+let fkSel=null,fkHi;
+function sessKey(ts){
+  const p={};for(const x of new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23",weekday:"short"}).formatToParts(new Date(ts)))p[x.type]=x.value;
+  const eve=+p.hour>=18,wd={Mon:"Mo",Tue:"Di",Wed:"Mi",Thu:"Do",Fri:"Fr",Sat:"Sa",Sun:"So"}[p.weekday];
+  return {k:`${p.year}-${p.month}-${p.day}-${eve?1:0}`,d:`${+p.day}.${+p.month}.`,n:`${wd} ${+p.day}.${+p.month}. ${eve?"abends":"mittags"}`};
+}
+function curve(){
+  const done=S.matches.filter(m=>m.res).sort((a,b)=>(a.ts??Infinity)-(b.ts??Infinity)),ses=[];
+  for(const m of done){
+    const s=m.ts?sessKey(m.ts):null;let c=ses[ses.length-1];
+    if(!c||(s&&c.k!==s.k)){c={...(s||{k:"-",d:"",n:"Ohne Termin"}),ms:[]};ses.push(c)}
+    c.ms.push(m);
+  }
+  const names=S.table.map(s=>s.name).sort((a,b)=>a.localeCompare(b,"de"));
+  const pl=names.map((n,i)=>({n,c:FKC[i]||"#8a948e",v:[0]}));
+  for(const c of ses)for(const p of pl){let x=p.v[p.v.length-1];for(const m of c.ms)for(const t of m.all||[])if(t.n===p.n)x+=t.pts;p.v.push(x)}
+  return {ses,pl};
+}
+const FK={W:360,H:300,L:30,R:74,T:10,B:24};
+function viewCurve(){
+  const {ses,pl}=curve();if(!ses.length||!pl.length)return "";
+  const n=ses.length,{W,H,L,R,T,B}=FK,me=S.me&&S.me.name;
+  const hi=fkHi===undefined?(pl.some(p=>p.n===me)?me:null):fkHi,sel=fkSel===null||fkSel>n?n:fkSel;
+  const top=Math.max(1,...pl.map(p=>p.v[n])),step=[1,2,5,10,20,25,50,100].find(x=>top/x<=5)||200,max=Math.ceil(top/step)*step;
+  const X=i=>L+(W-L-R)*i/n,Y=v=>H-B-(H-T-B)*v/max;
+  let g="";
+  for(let v=0;v<=max;v+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e9e3d5"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  let lx=-99;for(let i=1;i<=n;i++){const d=ses[i-1].d;if(!d||(i>1&&ses[i-2].d===d))continue;if(X(i)-lx<46)continue;lx=X(i);g+=`<text x="${lx}" y="${H-6}" text-anchor="middle">${d}</text>`}
+  g+=`<line x1="${X(sel)}" x2="${X(sel)}" y1="${T}" y2="${H-B}" stroke="#5d6b63" stroke-dasharray="3 3"/>`;
+  const ord=pl.slice().sort((a,b)=>(a.n===hi)-(b.n===hi));
+  for(const p of ord){const on=p.n===hi;
+    g+=`<polyline points="${p.v.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}" fill="none" stroke="${p.c}" stroke-width="${on?4:2}" stroke-linejoin="round" stroke-linecap="round" opacity="${hi&&!on?.55:1}"/>`}
+  for(const p of ord)g+=`<circle cx="${X(sel)}" cy="${Y(p.v[sel])}" r="${p.n===hi?5.5:4}" fill="${p.c}" stroke="#fff" stroke-width="1.5"/>`;
+  // Namen rechts neben den Linien, ohne dass sie sich überdecken
+  const lab=pl.map(p=>({p,y:Y(p.v[n])})).sort((a,b)=>a.y-b.y||a.p.n.localeCompare(b.p.n,"de"));
+  const gap=Math.min(14,(H-T-B)/lab.length);lab.forEach((l,i)=>{l.t=i?Math.max(l.y,lab[i-1].t+gap):Math.max(l.y,T+4)});
+  for(let i=lab.length-1,lim=H-B;i>=0;i--){lab[i].t=Math.min(lab[i].t,lim);lim=lab[i].t-gap}
+  for(const l of lab)g+=`<path d="M${W-R+2} ${l.y.toFixed(1)}L${W-R+11} ${l.t.toFixed(1)}" stroke="${l.p.c}" fill="none"/><text x="${W-R+14}" y="${(l.t+4).toFixed(1)}"${l.p.n===hi?' class="me"':""}>${esc(l.p.n.length>9?l.p.n.slice(0,8)+"…":l.p.n)}</text>`;
+  const rows=pl.slice().sort((a,b)=>b.v[sel]-a.v[sel]||a.n.localeCompare(b.n,"de")).map(p=>`<button data-fkhi="${esc(p.n)}" class="${p.n===hi?"on":""}" aria-pressed="${p.n===hi}"><i style="background:${p.c}"></i><span>${esc(p.n)}</span><b>${p.v[sel]}</b>${sel?`<small>+${p.v[sel]-p.v[sel-1]}</small>`:""}</button>`).join("");
+  return `<div class="card fk" id="fk"><b>Fieberkurve</b><div class="note">Punkte nach jeder Session. Tipp in die Kurve oder auf einen Namen.</div>
+  <svg viewBox="0 0 ${W} ${H}" data-n="${n}" role="img" aria-label="Punkteverlauf aller Mitspieler nach jeder Session">${g}</svg>
+  <div class="sel"><button data-fkgo="${sel-1}" aria-label="Session davor"${sel<1?" disabled":""}>‹</button><b>${sel?ses[sel-1].n:"Start"}</b><button data-fkgo="${sel+1}" aria-label="Session danach"${sel>=n?" disabled":""}>›</button></div>
+  <div class="leg">${rows}</div></div>`;
+}
+function drawCurve(){const e=$("#fk");if(e)e.outerHTML=viewCurve()}
+function fkPick(e){
+  const s=e.target.closest&&e.target.closest("#fk svg");if(!s)return;
+  const r=s.getBoundingClientRect(),n=+s.dataset.n,x=(e.clientX-r.left)/r.width*FK.W;
+  const i=Math.max(0,Math.min(n,Math.round((x-FK.L)/(FK.W-FK.L-FK.R)*n)));
+  if(i!==fkSel){fkSel=i;drawCurve()}
 }
 function viewChamp(){
   const c=S.champ;let h=`<h2>Weltmeister-Tipp</h2><div class="card"><b>Extra-Topf: ${c.potTotal} €</b><div class="note">Freiwillig, 5 € Einsatz, unabhängig vom Tippspiel. Wer den Weltmeister richtig tippt, gewinnt – bei mehreren wird geteilt.</div><p class="note"><b>Tippt niemand den Weltmeister richtig, kommt der Extra-Topf in den Topf vom Tippspiel</b> und wird mit 75/25 an Platz 1 und 2 verteilt.</p></div>`;
@@ -403,7 +469,9 @@ async function act(fn,ok){if(busy)return;busy=true;try{await fn();if(ok)toast(ok
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.view){view=d.view;search="";render();scrollTo(0,0);return}
+  if(d.view){view=d.view;search="";fkSel=null;render();scrollTo(0,0);return}
+  if(d.fkgo!==undefined){fkSel=+d.fkgo;drawCurve();return}
+  if(d.fkhi!==undefined){fkHi=b.classList.contains("on")?null:d.fkhi;drawCurve();return}
   if(d.round){round=+d.round;render();scrollTo(0,0);return}
   if(d.tip){const m=S.matches.find(x=>x.id===d.tip);const same=m.mine&&m.mine.a===+d.a&&m.mine.b===+d.b;if(same)return;act(()=>call("/api/tip",{match:d.tip,a:+d.a,b:+d.b}),"Tipp gespeichert ✓").then(maybeNudge);return}
   if(d.res){act(()=>call("/api/admin/result",{match:d.res,a:+d.a,b:+d.b}),"Ergebnis gespeichert ✓");return}
@@ -431,6 +499,8 @@ document.addEventListener("click",e=>{
   if(b.id==="aset"||b.id==="alog"){const p=$("#ap").value.trim();
     act(async()=>{try{const r=await call(b.id==="aset"?"/api/admin/setup":"/api/admin/login",{pin:p});setToken(r.token)}catch(x){$("#am").textContent=x.message;throw x}});return}
 });
+document.addEventListener("pointerdown",fkPick);
+document.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||e.buttons)fkPick(e)});
 document.addEventListener("change",e=>{
   const t=e.target,d=t.dataset;
   if(t.id==="oo"){onlyOpen=t.checked;render();return}
