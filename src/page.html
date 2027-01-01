@@ -80,6 +80,20 @@ tr.me td{background:var(--goldbg);font-weight:700}
 .fk .leg i{width:16px;height:4px;border-radius:2px;flex:none}
 .fk .leg span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fk .leg small{font-size:12px;color:var(--mute);font-weight:500}
+.ch .ln{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center;width:100%;padding:7px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:600 15px/1.25 system-ui,sans-serif;text-align:left;cursor:pointer}
+.ch .ln.me{background:var(--goldbg);box-shadow:-6px 0 var(--goldbg),6px 0 var(--goldbg)}
+.ch .ln .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch .ln small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.ch .pz{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
+.ch .pz i{display:flex;align-items:center;justify-content:center;height:30px;border-radius:7px;font:500 14px system-ui,sans-serif;color:#b5b0a2}
+.ch .pz i.y{background:#bfe5cc;color:var(--ink);font-weight:700}
+.ch .pz i.y.g{background:var(--gold)}
+.ch .pz i.now{outline:2px solid var(--ink);outline-offset:-2px}
+.ch .inf{padding:0 0 10px;font-size:15px}
+.ch .key{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0;font-size:13px;color:var(--mute)}
+.ch .key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.ch .sum{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:15px}
+.ch .sum div+div{margin-top:4px}
 .big{font-size:30px;font-weight:800;margin:4px 0}
 .list{max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}
 .list button{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 12px;border:0;border-bottom:1px solid #f0ece2;background:#fff;font:600 17px system-ui,sans-serif;color:var(--ink);text-align:left}
@@ -331,10 +345,66 @@ function viewTable(){
   const me=S.me&&S.me.name;
   const rows=S.table.map(s=>`<tr class="${s.name===me?"me":""}"><td class="n">${s.rank}.</td><td>${esc(s.name)}</td><td class="n">${s.exact}</td><td class="n"><b>${s.pts}</b></td></tr>`).join("");
   const p=S.pot;
-  return `<h2>Tabelle</h2><div class="card"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Exakt</th><th class="n">Punkte</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="note">Noch niemand angemeldet.</td></tr>`}</tbody></table></div>
+  return `<h2>Tabelle</h2><div class="card"><table><thead><tr><th class="n">#</th><th>Name</th><th class="n">Exakt</th><th class="n">Punkte</th></tr></thead><tbody>${rows||`<tr><td colspan="4" class="note">Noch niemand angemeldet.</td></tr>`}</tbody></table></div>`+viewChances()+`
   <div class="card"><b>Topf: ${p.total} €</b><div class="note">${p.paidCount?`${p.paidCount} von ${p.playerCount} haben ihre 10 € bezahlt`:`${p.playerCount} Mitspieler × 10 €`}${p.champRollover?` + ${p.champRollover} € aus dem Weltmeister-Topf (niemand hat richtig getippt)`:""}</div>
   <div class="pot"><div>1. Platz<b>${p.split[0]} €</b>75 %</div><div>2. Platz<b>${p.split[1]} €</b>25 %</div></div>
   <p class="note">Bei Punktgleichheit zählen zuerst die exakten Tipps. Ist auch das gleich, teilen sich die Spieler die Plätze.</p></div>`+viewCurve("p")+viewCurve("x");
+}
+// ---- Wer kann noch welchen Platz erreichen? ----
+// Offene Spiele: jeder kann noch exakt / nur Sieger / nichts holen, unabhängig von den anderen.
+// Gesperrte Spiele ohne Ergebnis: die Tipps stehen fest, also werden alle möglichen Ergebnisse durchgespielt.
+// Geheime Tipps offener Spiele werden bewusst nie benutzt. Erst ab 15 Restspielen – vorher kann ohnehin fast jeder alles.
+const ahead=(x,y)=>x[0]>y[0]||(x[0]===y[0]&&x[1]>y[1]);
+function chances(st){
+  const rest=st.matches.filter(m=>!m.res),N=st.table.length;
+  if(!rest.length||rest.length>15||!N)return null;
+  const free=rest.filter(m=>!m.locked),fix=rest.filter(m=>m.locked);
+  let own=new Map([["0,0",[0,0]]]);const fmax=[0,0];
+  for(const m of free){
+    const n=st.firstTo[m.r],nx=new Map();fmax[0]+=n;fmax[1]++;
+    for(const o of own.values())for(const d of [[0,0],[1,0],[n,1]]){const v=[o[0]+d[0],o[1]+d[1]];nx.set(v+"",v)}
+    own=nx;
+  }
+  let sc=new Map([["",st.table.map(t=>[t.pts,t.exact])]]);
+  for(const m of fix){
+    const n=st.firstTo[m.r],tip=st.table.map(t=>(m.all||[]).find(x=>x.n===t.name)),outs=new Map(),nx=new Map();
+    for(let k=0;k<n;k++)for(const [a,b] of [[n,k],[k,n]]){
+      const d=tip.map(t=>!t?[0,0]:t.a===a&&t.b===b?[n,1]:(t.a>t.b)===(a>b)?[1,0]:[0,0]);outs.set(d.join(";"),d)}
+    for(const b of sc.values())for(const d of outs.values()){const v=b.map((x,i)=>[x[0]+d[i][0],x[1]+d[i][1]]);nx.set(v.join(";"),v)}
+    sc=nx;
+  }
+  const pl=st.table.map(t=>({name:t.name,rank:t.rank,pts:t.pts,max:t.pts,can:new Set()}));
+  for(const b of sc.values())pl.forEach((p,i)=>{
+    p.max=Math.max(p.max,b[i][0]+fmax[0]);
+    for(const o of own.values()){
+      const me=[b[i][0]+o[0],b[i][1]+o[1]];let lo=1,hi=1;
+      b.forEach((x,j)=>{if(j===i)return;if(ahead(x,me))lo++;if(ahead([x[0]+fmax[0],x[1]+fmax[1]],me))hi++});
+      for(let r=lo;r<=hi;r++)p.can.add(r);
+    }
+  });
+  return {rest,fix,pl,left:rest.reduce((s,m)=>s+st.firstTo[m.r],0)};
+}
+let chSel=null;
+function viewChances(){
+  const c=chances(S);if(!c)return "";
+  const me=S.me&&S.me.name,N=c.pl.length,money=S.pot.split.length,P=n=>n+(n===1?" Punkt":" Punkte");
+  const parts=S.rounds.map((n,r)=>{const k=c.rest.filter(m=>m.r===r).length;return k?`${k}× ${n} (je ${S.firstTo[r]})`.replace("1× Finale (je 7)","Finale (7)"):""}).filter(Boolean).join(" + ");
+  const rows=c.pl.map(p=>{
+    const r=[...p.can].sort((a,b)=>a-b),lo=r[0],hi=r[r.length-1],on=chSel===p.name;
+    const cells=Array.from({length:N},(_,i)=>i+1).map(k=>`<i class="${p.can.has(k)?"y"+(k<=money?" g":""):""}${k===p.rank?" now":""}">${k}</i>`).join("");
+    const gap=k=>{const t=c.pl[k-1];return t&&p.rank>k?(t.pts===p.pts?`punktgleich mit Platz ${k}`:`${P(t.pts-p.pts)} hinter Platz ${k}`):""};
+    const gaps=[gap(1),gap(2)].filter(Boolean).join(", ");
+    return `<button class="ln${p.name===me?" me":""}" data-chsel="${esc(p.name)}" aria-expanded="${on}" aria-label="${esc(p.name)}: jetzt Platz ${p.rank}, möglich Platz ${r.join(", ")}, höchstens ${P(p.max)}"><span class="nm">${esc(p.name)}<small>max. ${p.max}</small></span><span class="pz" style="--n:${N}">${cells}</span></button>`+
+      (on?`<div class="inf">Jetzt <b>${P(p.pts)}</b>${gaps?" – "+gaps:""}. Höchstens noch <b>${p.max-p.pts}</b> dazu, also <b>${p.max}</b>. ${lo===hi?`<b>Platz ${lo} ist sicher.</b>`:`Bestenfalls <b>Platz&nbsp;${lo}</b>, schlimmstenfalls <b>Platz&nbsp;${hi}</b>.`}</div>`:"");
+  }).join("");
+  const nm=f=>c.pl.filter(f).map(p=>esc(p.name)).join(", "),inMoney=p=>[...p.can].some(k=>k<=money);
+  const first=nm(p=>p.can.has(1)),cash=nm(inMoney),out=nm(p=>!inMoney(p)),safe=c.pl.filter(p=>p.can.size===1).map(p=>`${esc(p.name)} (${[...p.can][0]}.)`).join(", ");
+  return `<div class="card ch"><b>Was ist noch drin?</b>
+  <div class="big">${c.left} Punkte</div><div class="note">sind noch zu holen: ${parts}.${c.fix.length?` ${c.fix.length===1?"Ein Spiel ist":c.fix.length+" Spiele sind"} schon gesperrt, da zählt nur noch der abgegebene Tipp.`:""}</div>
+  <div class="key"><span><i style="background:var(--gold)"></i>möglich, mit Preisgeld</span><span><i style="background:#bfe5cc"></i>möglich</span><span><i style="border:2px solid var(--ink)"></i>Platz jetzt</span></div>
+  ${rows}
+  <div class="sum"><div>Platz 1 noch möglich: <b>${first}</b></div><div>Preisgeld noch möglich: <b>${cash}</b></div>${out?`<div>Kein Preisgeld mehr möglich: <b>${out}</b></div>`:""}${safe?`<div>Platz schon sicher: <b>${safe}</b></div>`:""}</div>
+  <p class="note" style="margin:10px 0 0">Gerechnet wird mit allem, was theoretisch noch geht. Tipp auf einen Namen für Details.</p></div>`;
 }
 // ---- Fieberkurven: Punkte (p) und exakte Tipps (x) nach jeder Session (Nachmittag / Abend, deutsche Zeit) ----
 const FKC=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
@@ -475,6 +545,7 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.view){view=d.view;search="";FKS.p.sel=FKS.x.sel=null;render();scrollTo(0,0);return}
   if(d.fkgo!==undefined){const k=b.closest(".fk").dataset.fk;FKS[k].sel=+d.fkgo;drawCurve(k);return}
+  if(d.chsel!==undefined){chSel=chSel===d.chsel?null:d.chsel;const e=$(".ch");if(e)e.outerHTML=viewChances();return}
   if(d.fkhi!==undefined){const k=b.closest(".fk").dataset.fk;FKS[k].hi=b.classList.contains("on")?null:d.fkhi;drawCurve(k);return}
   if(d.round){round=+d.round;render();scrollTo(0,0);return}
   if(d.tip){const m=S.matches.find(x=>x.id===d.tip);const same=m.mine&&m.mine.a===+d.a&&m.mine.b===+d.b;if(same)return;act(()=>call("/api/tip",{match:d.tip,a:+d.a,b:+d.b}),"Tipp gespeichert ✓").then(maybeNudge);return}
